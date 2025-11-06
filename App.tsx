@@ -1,157 +1,228 @@
-import React, { useEffect, useState, useCallback } from "react";
+
+import React, { useRef, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   Text,
-  FlatList,
-  Image,
-  StyleSheet,
-  Pressable,
-  ActivityIndicator,
-  RefreshControl,
+  Button,
   Alert,
-} from "react-native";
+  Pressable,
+  TouchableOpacity,
+  TouchableHighlight,
+  TouchableWithoutFeedback,
+  Animated,
+  PanResponder,
+  PanResponderInstance,
+  StyleSheet,
+  ScrollView,
+} from 'react-native';
 
-const API_URL = "https://komiku-api.fly.dev/api/comic/popular/page/1";
 
+const GestureTouchDemo: React.FC = () => {
 
+  const [loading, setLoading] = useState<boolean>(false);
 
-export default function App() {
-  const [comics, setComics] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const fetchComics = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(API_URL);
-      const json = await res.json();
-      const list = Array.isArray(json.data) ? json.data : json;
-      setComics(list);
-    } catch (err) {
-      console.error("Fetch error:", err);
-      Alert.alert("Gagal", "Tidak dapat memuat data komik.");
-    } finally {
+  const handleButtonPress = () => {
+    if (loading) return;
+    setLoading(true);
+    setTimeout(() => {
       setLoading(false);
-    }
-  }, []);
+      Alert.alert('Button ditekan', 'Operasi selesai 😎');
+    }, 1200);
+  };
 
-  useEffect(() => {
-    fetchComics();
-  }, [fetchComics]);
+  const handlePressable = () => Alert.alert('Pressable!', 'Kamu menekan tombol biru');
+  const handleLongPress = () => Alert.alert('Long Press', 'Kamu menahan tombolnya 😤');
+
+  const handleOpacity = () => Alert.alert('TouchableOpacity', 'Ditekan dengan efek opacity');
+  const handleHighlight = () => Alert.alert('TouchableHighlight', 'Ditekan dengan efek highlight');
+  const handleNoFeedback = () => console.log('Area ditekan tanpa efek');
 
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await fetchComics();
-    setRefreshing(false);
-  }, [fetchComics]);
+  const pan = useRef(new Animated.ValueXY()).current;
 
-  const renderItem = ({ item }) => (
-    <Pressable
-      style={({ pressed }) => [
-        styles.card,
-        pressed && { opacity: 0.85 },
-      ]}
-      onPress={() =>
-        Alert.alert("Detail Komik", item.title + "\n" + (item.endpoint || ""))
-      }
-    >
-      <Image
-        source={{ uri: item.image }}
-        style={styles.image}
-        resizeMode="cover"
-        onError={() => console.log("Gagal memuat gambar:", item.title)}
-      />
-      <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={2}>
-          {item.title}
-        </Text>
-        <Text style={styles.type}>{item.type}</Text>
-        <Text style={styles.desc} numberOfLines={2}>
-          {item.desc || "Tidak ada deskripsi."}
-        </Text>
-      </View>
-    </Pressable>
-  );
-
-  if (loading && comics.length === 0) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color="#4F46E5" />
-        <Text style={{ marginTop: 10 }}>Memuat komik populer...</Text>
-      </SafeAreaView>
-    );
-  }
+  const panResponder = useRef<PanResponderInstance>(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return Math.abs(gestureState.dx) > 2 || Math.abs(gestureState.dy) > 2;
+      },
+      onPanResponderMove: Animated.event(
+        [null, { dx: pan.x, dy: pan.y }],
+        { useNativeDriver: false } 
+      ),
+      onPanResponderRelease: () => {
+        Animated.spring(pan, {
+          toValue: { x: 0, y: 0 },
+          useNativeDriver: false,
+        }).start();
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: false }).start();
+      },
+    })
+  ).current;
 
   return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.header}>📚 Komik Populer</Text>
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.header}>🎯 Demo Gesture & Touch Handling (TypeScript)</Text>
 
-      <FlatList
-        data={comics}
-        keyExtractor={(item, index) => item.endpoint || index.toString()}
-        renderItem={renderItem}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        contentContainerStyle={{ padding: 10 }}
-      />
-    </SafeAreaView>
+      <View style={styles.section}>
+        <Text style={styles.title}>1️⃣ Button (Dasar)</Text>
+        <Button
+          title={loading ? 'Loading...' : 'Tekan Aku'}
+          onPress={handleButtonPress}
+          disabled={loading}
+          color="#007AFF"
+        />
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.title}>2️⃣ Pressable (Modern)</Text>
+        <Pressable
+          onPress={handlePressable}
+          onLongPress={handleLongPress}
+          hitSlop={10}
+          style={({ pressed }) => [
+            styles.pressable,
+            pressed && { opacity: 0.85 },
+          ]}
+          accessibilityLabel="Tombol pressable demo"
+        >
+          {({ pressed }) => <Text style={styles.pressableText}>{pressed ? 'Menekan...' : 'Tekan Aku'}</Text>}
+        </Pressable>
+      </View>
+      
+      <View style={styles.section}>
+        <Text style={styles.title}>3️⃣ Touchable Components (Legacy)</Text>
+
+        <TouchableOpacity
+          style={styles.touchable}
+          onPress={handleOpacity}
+          activeOpacity={0.7}
+          accessibilityLabel="TouchableOpacity demo"
+        >
+          <Text style={styles.touchableText}>TouchableOpacity</Text>
+        </TouchableOpacity>
+
+        <TouchableHighlight
+          style={[styles.touchable, { backgroundColor: '#007AFF' }]}
+          underlayColor="#005BBB"
+          onPress={handleHighlight}
+          accessibilityLabel="TouchableHighlight demo"
+        >
+          <Text style={styles.touchableText}>TouchableHighlight</Text>
+        </TouchableHighlight>
+
+        <TouchableWithoutFeedback onPress={handleNoFeedback} accessibilityLabel="TouchableWithoutFeedback demo">
+          <View style={[styles.touchable, { backgroundColor: '#FCA311' }]}>
+            <Text style={styles.touchableText}>TouchableWithoutFeedback</Text>
+          </View>
+        </TouchableWithoutFeedback>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.title}>4️⃣ PanResponder (Drag Sederhana)</Text>
+        <View style={{ alignItems: 'center', height: 180 }}>
+          <Animated.View
+            {...panResponder.panHandlers}
+            style={[
+              styles.dragBox,
+              {
+                transform: [{ translateX: pan.x }, { translateY: pan.y }],
+              },
+            ]}
+          >
+            <Text style={styles.dragText}>Geser Aku 😳</Text>
+          </Animated.View>
+        </View>
+        <Text style={styles.hintText}>Geser dan lepaskan — kotak akan kembali ke posisi semula.</Text>
+      </View>
+
+      <Text style={styles.footer}>— Selesai —</Text>
+    </ScrollView>
   );
-}
+};
+
+export default GestureTouchDemo;
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: "#EEF2FF",
+    paddingVertical: 40,
+    alignItems: 'center',
+    backgroundColor: '#F8F9FA',
+    paddingHorizontal: 12,
   },
   header: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#111827",
-    textAlign: "center",
-    marginVertical: 10,
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 20,
+    color: '#222',
   },
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 10,
-    marginBottom: 10,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-  },
-  image: {
-    width: 90,
-    height: 120,
-    borderRadius: 8,
-    backgroundColor: "#ddd",
-  },
-  info: {
-    flex: 1,
-    marginLeft: 12,
+  section: {
+    marginVertical: 14,
+    alignItems: 'center',
+    width: '100%',
   },
   title: {
+    fontWeight: '600',
     fontSize: 16,
-    fontWeight: "bold",
-    color: "#111827",
+    marginBottom: 10,
+    color: '#333',
+    alignSelf: 'flex-start',
+    marginLeft: 8,
   },
-  type: {
+
+  // Pressable
+  pressable: {
+    backgroundColor: '#1E90FF',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  pressableText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+
+  // Touchable
+  touchable: {
+    backgroundColor: '#00B4D8',
+    paddingVertical: 12,
+    paddingHorizontal: 22,
+    borderRadius: 8,
+    marginVertical: 6,
+    width: '100%',
+    alignItems: 'center',
+  },
+  touchableText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+
+  // Drag box
+  dragBox: {
+    width: 120,
+    height: 120,
+    backgroundColor: '#FF006E',
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  dragText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+
+  hintText: {
+    marginTop: 8,
+    color: '#666',
     fontSize: 13,
-    color: "#6B7280",
-    marginVertical: 4,
   },
-  desc: {
-    fontSize: 13,
-    color: "#374151",
-  },
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
+
+  footer: {
+    marginTop: 30,
+    fontSize: 14,
+    color: '#555',
   },
 });
